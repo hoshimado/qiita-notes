@@ -1,9 +1,13 @@
 # Webアプリでデータ永続且つユーザー識別したいケースの実装メモ（Azure SWAとFunctions、Tableでほぼ無料の範囲で実現）
 
+以下で公開済み。
+
+* https://qiita.com/hoshimado/items/7e12c84486f0e55f6c89
+
+
 ## 概要
 
-個人開発のWebアプリにおいて、次のような要件を満たすための
-アーキテクチャと実装方法を検討する。
+個人開発のWebアプリにおいて、次のような要件を満たすためのアーキテクチャと実装方法を検討する。
 
 - フロントエンドはVue.jsなどで実装する。
 - データはクラウド側に永続保存する。
@@ -48,6 +52,11 @@
 * 運用：初回の環境構築や設定を除き、Azure側での追加調整が極力不要であること。
     * Azureの各サービスについて詳細な知識がなくても、必要な初期設定を済ませれば、継続的にアプリケーションを開発・デプロイできること。
     * フロントエンドとAPIを同一ドメイン（同一オリジン）で扱い、CORS（クロスオリジン）の設定などが不要であること。
+
+### サンプルコード
+
+https://github.com/hoshimado/qiita-notes/tree/main/qiita-azure-swa-func-table-vue
+
 
 
 ---
@@ -111,7 +120,7 @@
 docker pull mcr.microsoft.com/azure-storage/azurite
 ```
 
-Azuriteの起動方法は、サンプルコードの[docker-compose.yml`](https://github.com/hoshimado/qiita-notes/qiita-azure-swa-func-table-vue/docker/azurite/docker-compose.yml)を参照。
+Azuriteの起動方法は、サンプルコードの[docker-compose.yml](https://github.com/hoshimado/qiita-notes/tree/main/qiita-azure-swa-func-table-vue/docker/azurite/docker-compose.yml)を参照。
 設定済みなので、通常の以下のcompose起動コマンドをたたくのみ。
 
 ```
@@ -124,9 +133,7 @@ docker compose up -d
 docker compose down
 ```
 
-なお、Table Storageでは、データをPartitionKeyとRowKeyの組み合わせで識別する。
-今回は利用者ごとにデータを分離するため、PartitionKeyに利用者ID、RowKeyにメモのIDを設定する。
-これにより、利用者IDとデータIDを指定して、対象のデータを取得・更新・削除できる。
+なお、Table Storageでは、データをPartitionKeyとRowKeyの組み合わせで識別する。今回は利用者ごとにデータを分離するため、PartitionKeyに利用者ID、RowKeyにメモのIDを設定する。これにより、利用者IDとデータIDを指定して、対象のデータを取得・更新・削除できる。
 
 
 
@@ -158,8 +165,7 @@ func init . --worker-runtime javascript --model V4
 * `@azure/data-tables`
     * Azure Table Storageへのアクセスに使用するライブラリ。
 
-このうち、前者の`@azure/functions`は、手動で導入するのではなく、
-Core Toolsを使って「HTTP APIの枠」を（Azure Functionsが呼び出せるハンドラーの形で）作成する。
+このうち、前者の`@azure/functions`は、手動で導入するのではなく、Core Toolsを使って「HTTP APIの枠」を（Azure Functionsが呼び出せるハンドラーの形で）作成する。
 具体的には、以下のコマンドを使用する。
 `notes`は今回のAPIメソッド名。
 
@@ -176,7 +182,7 @@ func new --template "Http Trigger" --name notes --authlevel "anonymous"
 Table StorageへのCRUDを提供するAPIと、SWAでの認証を前提とした認可の実装例は、サンプルコードの `api\src\functions\notes.js` を参照。
 
 なお、認証済み利用者の情報がSWAからAPIに渡されるので、API側ではその情報を取得し利用者IDに基づいて操作対象のデータを特定している。
-詳細は、api側のサンプルコードを参照（[api](https://github.com/hoshimado/qiita-notes/qiita-azure-swa-func-table-vue/api/)フォルダ配下）。
+詳細は、api側のサンプルコードを参照（[api](https://github.com/hoshimado/qiita-notes/tree/main/qiita-azure-swa-func-table-vue/api/)フォルダ配下）。
 
 実装したAPIの動作確認は、次のようにする。
 
@@ -207,21 +213,17 @@ Core Toolsの終了は「`Ctrl + C`」で実施。
 * 利用者を認証する
 * SWAに統合されたFunctionsのAPIを呼び出す
 
-具体的な実装はサンプルコードを参照（[frontend](https://github.com/hoshimado/qiita-notes/qiita-azure-swa-func-table-vue/frontend/)フォルダ配下）。
+具体的な実装はサンプルコードを参照（[frontend](https://github.com/hoshimado/qiita-notes/tree/main/qiita-azure-swa-func-table-vue/frontend/)フォルダ配下）。
 
-なお、今回は「先にVue.jsで土台となるWebアプリを作っておく」進め方とする。
-つまり上記の2つ部分を除いて（そこはスタブにしておく）、α版くらいまで実装する。
-理由としては、「ローカルのエミュレータ―をセットアップするときに、土台があればそれを前提に適切に設定してくれる」から。
+なお、今回は「先にVue.jsで土台となるWebアプリを作っておく」進め方とする。つまり上記の2つ部分を除いて（そこはスタブにしておく）、α版くらいまで実装する。理由としては、「ローカルのエミュレータ―をセットアップするときに、土台があればそれを前提に適切に設定してくれる」から。
 
 さて。
-「土台」を作ったら、次の公式ドキュメントを参照し、Azure Static Web Apps CLI（以下、「SWA CLI」と呼称）をインストールし、
-Azure Static Web Appsのローカルエミュレーター環境をセットアップ。
+「土台」を作ったら、次の公式ドキュメントを参照し、Azure Static Web Apps CLI（以下、「SWA CLI」と呼称）をインストールし、Azure Static Web Appsのローカルエミュレーター環境をセットアップ。
 
 * Azure Static Web Apps のドキュメント＞ローカル開発
-    * @<href>{https://learn.microsoft.com/ja-jp/azure/static-web-apps/local-development}
+    * https://learn.microsoft.com/ja-jp/azure/static-web-apps/local-development
 
-具体的には、「土台」を格納してある`frontend`フォルダ配下で次のコマンドを実行。
-初期化（`init`コマンド）時に質問される項目は、基本デフォルトで進める。
+具体的には、「土台」を格納してある`frontend`フォルダ配下で次のコマンドを実行。初期化（`init`コマンド）時に質問される項目は、基本デフォルトで進める。
 
 ```
 npm install -D @azure/static-web-apps-cli
@@ -241,7 +243,7 @@ const signOut = () => {
 }
 ```
 
-サインイン状態はAzure SWA側が管理してくれる。その状態を取得するには以下。
+サインイン状態はAzure SWA側が管理してくれる。その状態を取得するには次の通り。
 とりあえずは、画面ロード時（上記のサインイン／サインアウト操作の後もリダイレクトで必ず通るので）にチェックする形とする。
 
 ```
@@ -272,12 +274,10 @@ export const getNotes = async () => {
 }
 ```
 
-「認証とAPIの呼び出し」を「SWAが提供する仕組みを前提とした実装」で行ったら、
-ローカルのエミュレータを起動して動作確認、、、する前に設定を変更。
+「認証とAPIの呼び出し」を「SWAが提供する仕組みを前提とした実装」で行ったら、ローカルのエミュレータを起動して動作確認、、、する前に設定を変更。
 
 と言うのは、この流れで進めてきた場合は、API側の設定までは自動認識しないため。
-SWA CLI設定ファイル（`swa-cli.config.json`）に、次のキーと値を追加。
-追加後の想定はサンプルコードの [swa-cli.config.json](https://github.com/hoshimado/qiita-notes/qiita-azure-swa-func-table-vue/frontend/swa-cli.config.json) の通り。
+SWA CLI設定ファイル（`swa-cli.config.json`）に、次のキーと値を追加。追加後の想定はサンプルコードの [swa-cli.config.json](https://github.com/hoshimado/qiita-notes/tree/main/qiita-azure-swa-func-table-vue/frontend/swa-cli.config.json) の通り。
 
 ```
 "apiLocation": "http://localhost:7071"
@@ -306,9 +306,7 @@ Core Toolsの終了は「`Ctrl + C`」で実施。
 
 ## Azureへのデプロイ：GitHub Actionsと初期設定
 
-先のセクションまでで作成した`frontend`フォルダ配下と、`api`フォルダ配下は、
-そのまま「Azure SWA」と「SWAに統合されたFunctions」としてにDeployできる状態なので、
-これをリポジトリごとAzureのSWAに作成したインスタンスに紐づける。
+先のセクションまでで作成した`frontend`フォルダ配下と、`api`フォルダ配下は、そのまま「Azure SWA」と「SWAに統合されたFunctions」としてにDeployできる状態なので、これをリポジトリごとAzureのSWAに作成したインスタンスに紐づける。
 
 ・・・が冒頭で「Azureの各サービスのインスタンスの作成手順などは省略」の通りなので、ここでは割愛。
 

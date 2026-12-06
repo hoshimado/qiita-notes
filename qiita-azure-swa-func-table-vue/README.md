@@ -1,0 +1,1 @@
+# Webアプリでデータ永続且つユーザー識別したいケースの実装メモ（Azure SWAとFunctions、Tableでほぼ無料の範囲で実現）
